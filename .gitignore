@@ -22,3 +22,6 @@ Thumbs.db
 
 # Videos de demostracion: pesan mucho y no son codigo.
 *.mp4
+
+# Vencimiento y datos para cobrar el mantenimiento: el repositorio es publico.
+supabase/datos-de-pago.sql

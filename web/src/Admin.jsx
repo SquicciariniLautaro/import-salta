@@ -10,7 +10,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { Link } from 'react-router'
 import toast, { Toaster } from 'react-hot-toast'
 import { MODO_PRUEBA } from './api.js'
-import { alVencerSesion, cerrarSesion, guardarConfiguracion, leerPanel, verSesion } from './apiAdmin.js'
+import { alVencerSesion, cerrarSesion, guardarConfiguracion, leerPanel, leerServicio, verSesion } from './apiAdmin.js'
 import { NEGOCIO } from './negocio.js'
 import { armarAvisos } from './servicios/avisos.js'
 import { armarCuentas } from './servicios/cuentas.js'
@@ -19,6 +19,7 @@ import Login from './Login.jsx'
 import CampoPesos from './componentes/CampoPesos.jsx'
 import Pie from './componentes/Pie.jsx'
 import PestanaAjustes from './panel/Ajustes.jsx'
+import { AvisoPago, PanelSuspendido, RegistrarPago } from './panel/AvisoPago.jsx'
 import PestanaCaja from './panel/Caja.jsx'
 import { BarraCarrito } from './panel/Carrito.jsx'
 import PestanaClientes from './panel/Clientes.jsx'
@@ -54,6 +55,9 @@ const PESTANAS = [
 ]
 
 const CARRITO_VACIO = { tipo: null, items: [] }
+
+// Cada cuanto se vuelve a mirar si el mantenimiento esta al dia, con el panel abierto.
+const REVISAR_SERVICIO = 5 * 60 * 1000
 
 export default function Admin() {
   // fase: 'verificando' | 'afuera' | 'adentro' | 'error'
@@ -111,12 +115,45 @@ export default function Admin() {
 
       {sesion.fase === 'afuera' && <Login alEntrar={(datos) => setSesion({ fase: 'adentro', correo: datos.correo })} />}
 
-      {sesion.fase === 'adentro' && <Panel correo={sesion.correo} alSalir={salir} />}
+      {sesion.fase === 'adentro' && <PanelSegunServicio correo={sesion.correo} alSalir={salir} />}
     </>
   )
 }
 
-function Panel({ correo, alSalir }) {
+// Antes de mostrar el panel mira si el mantenimiento del sistema esta al dia.
+// Si esta suspendido, en lugar del panel va la pantalla con los datos de pago.
+function PanelSegunServicio({ correo, alSalir }) {
+  // undefined mientras llega la primera vez; null si no hay vencimiento cargado.
+  const [servicio, setServicio] = useState(undefined)
+
+  const comprobar = useCallback(async () => {
+    const nuevo = await leerServicio()
+    setServicio(nuevo)
+    return nuevo
+  }, [])
+
+  // Al entrar, cada tanto y al volver a la pestana: asi un panel que quedo
+  // abierto se entera solo del vencimiento o del pago.
+  useEffect(() => {
+    // Si no se pudo leer, queda lo ultimo que se supo. La suspension no
+    // depende de esto: la base rechaza los cambios igual.
+    const revisar = () => comprobar().catch(() => setServicio((anterior) => anterior ?? null))
+    const alVolver = () => document.visibilityState === 'visible' && revisar()
+    revisar()
+    const reloj = setInterval(revisar, REVISAR_SERVICIO)
+    document.addEventListener('visibilitychange', alVolver)
+    return () => {
+      clearInterval(reloj)
+      document.removeEventListener('visibilitychange', alVolver)
+    }
+  }, [comprobar])
+
+  if (servicio === undefined) return <p className="p-6 text-center text-sm text-neutral-500">Cargando...</p>
+  if (servicio?.suspendido) return <PanelSuspendido servicio={servicio} alComprobar={comprobar} alSalir={alSalir} />
+  return <Panel correo={correo} alSalir={alSalir} servicio={servicio} alComprobarServicio={comprobar} />
+}
+
+function Panel({ correo, alSalir, servicio, alComprobarServicio }) {
   // Lo que devuelve panel_datos(), o null mientras llega la primera vez.
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
@@ -284,6 +321,9 @@ function Panel({ correo, alSalir }) {
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 p-3">
+        {servicio && <RegistrarPago servicio={servicio} alComprobar={alComprobarServicio} />}
+        {/* key: si el panel queda abierto de un dia para el otro, el aviso arranca de nuevo. */}
+        {servicio && <AvisoPago key={`${servicio.hoy} ${servicio.vence}`} servicio={servicio} />}
         {!valor ? (
           <p className="tarjeta p-6 text-center text-sm text-neutral-500">Cargando...</p>
         ) : (

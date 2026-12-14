@@ -51,6 +51,8 @@ traen lo que pidió Import Salta.
 | 13 | `20261031000000_fechas_a_mano.sql` | **Import Salta**: elegir la fecha de compra al ingresar stock y la de venta al vender, y corregirlas después. |
 | 14 | `20261116000000_tarjetas.sql` | **Import Salta**: cada tarjeta (Visa / Mastercard, Naranja...) con su recargo en 1 pago y sus propias cuotas; al cobrar se elige la tarjeta y la venta guarda con cuál se pagó. Las cuotas que ya estaban cargadas pasan a "Visa / Mastercard" y se suma Naranja (3 cuotas 24 %, 6 cuotas 43 %). |
 | 15 | `20261117000000_lista_compartir.sql` | **Import Salta**: el texto de arriba, el de abajo y los datos de la lista que se comparte por WhatsApp desde el catálogo (se eligen en Ajustes). |
+| 16 | `20261214000000_mantenimiento.sql` | Cobro del mantenimiento: aviso en el panel antes del vencimiento y panel suspendido desde el día siguiente si no se registró el pago (ver *Cobro del mantenimiento*). |
+| 17 | `20261214120000_registrar_pago.sql` | Botón *Registrar el pago* en el panel, que solo ve el usuario de Lambda. |
 
 Para cada una:
 
@@ -58,10 +60,35 @@ Para cada una:
 2. Abrí el archivo, copiá **todo** el contenido y pegalo.
 3. `Run`. Tiene que decir *Success. No rows returned*.
 
-Comprobación: en `Table Editor` aparecen veintidós tablas (entre ellas `actas` e
-`imagenes`) y todas dicen *RLS enabled*.
+Comprobación: en `Table Editor` aparecen veintitrés tablas (entre ellas `actas`,
+`imagenes` y `servicio`) y todas dicen *RLS enabled*.
 
 Cada migración se puede correr dos veces sin romper nada, pero siempre respetando el orden.
+
+### Cobro del mantenimiento
+
+Mientras no se cargue el vencimiento, la migración 16 no avisa ni suspende nada. Para
+cargarlo: completar `supabase/datos-de-pago.sql` (está solo en la PC de Lambda: no se sube
+porque el repositorio es público) y correrlo en el `SQL Editor`.
+
+- **Desde 5 días antes y hasta el 15 inclusive**: aviso en el panel con los datos para
+  transferir. El panel anda normal.
+- **Desde el 16, sin pago registrado**: el panel queda suspendido para todos los usuarios.
+  No se ve ni se cambia nada. Los datos no se borran y el catálogo público sigue andando.
+
+**Cuando paga**: entrar al panel con el usuario de Lambda y tocar *Registrar el pago*
+(arriba de todo, también con el panel suspendido). El vencimiento pasa al 15 del mes
+siguiente y el panel se habilita. Los demás usuarios no ven el botón y la base los rechaza.
+
+Lo demás se maneja desde el `SQL Editor`:
+
+```sql
+-- Darle más días.
+update public.servicio set vence = '2026-12-20' where id = 1;
+
+-- Ver cómo está.
+select vence, public.servicio_suspendido() as suspendido from public.servicio;
+```
 
 ## Paso 3 - Cerrar el registro de usuarios
 
