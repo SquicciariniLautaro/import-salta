@@ -33,6 +33,7 @@ import { LISTA_DE_FABRICA, opcionesDeLista, problemaDeLista } from '../src/servi
 import { comprasPorDia } from '../src/servicios/stock.js'
 import { diaDeLaCompraMasNueva, fechaParaLaBase, problemaDeDia } from '../src/servicios/fechas.js'
 import { descuentoPara, descuentosDe, precioEnEfectivo, problemaDeDescuento } from '../src/servicios/efectivo.js'
+import { datosDeTransferencia, enlaceComprobante, estadoDelServicio, vencimientoSiguiente } from '../src/servicios/mantenimiento.js'
 import { claveDeLoteIngresado, urlImagen } from '../src/servicios/imagenes.js'
 import { datosDeSubida, firmar, leerCredenciales } from '../api/_cloudinary.js'
 import {
@@ -1004,5 +1005,30 @@ probar('las opciones de la lista completan lo que falta con lo de fabrica', () =
   assert.equal(problemaDeLista({ ...LISTA_DE_FABRICA, encabezado: 'x'.repeat(301) }), 'El texto de arriba es muy largo (hasta 300 letras).')
   assert.equal(problemaDeLista({ ...LISTA_DE_FABRICA, pie: 'x'.repeat(501) }), 'El texto de abajo es muy largo (hasta 500 letras).')
 })
+
+console.log('\nmantenimiento del sistema')
+{
+  const fila = { vence: '2026-12-15', hoy: '2026-12-14', suspendido: false, dias_aviso: 5, monto: null, cbu: '123', alias: 'A.B', whatsapp: null }
+  probar('el aviso aparece 5 dias antes y sigue hasta el mismo dia del vencimiento', () => {
+    assert.equal(estadoDelServicio(null).etapa, 'al_dia')
+    assert.equal(estadoDelServicio({ ...fila, hoy: '2026-12-09' }).etapa, 'al_dia')
+    assert.equal(estadoDelServicio({ ...fila, hoy: '2026-12-10' }).etapa, 'aviso')
+    assert.deepEqual(estadoDelServicio(fila), { etapa: 'aviso', faltan: 1, vence: '15/12', suspende: '16/12', monto: null })
+    assert.equal(estadoDelServicio({ ...fila, hoy: '2026-12-15' }).faltan, 0)
+  })
+  probar('suspendido lo decide la base', () => {
+    assert.equal(estadoDelServicio({ ...fila, hoy: '2026-12-16', suspendido: true }).etapa, 'suspendido')
+    assert.equal(estadoDelServicio({ ...fila, vence: '2026-12-31', hoy: '2026-12-31' }).suspende, '01/01')
+  })
+  probar('el vencimiento siguiente es el mismo dia del otro mes', () => {
+    assert.equal(vencimientoSiguiente('2026-12-15'), '2027-01-15')
+    assert.equal(vencimientoSiguiente('2027-01-31'), '2027-02-28')
+  })
+  probar('solo muestra los datos de pago cargados', () => {
+    assert.deepEqual(datosDeTransferencia(fila), [['CBU', '123', true], ['Alias', 'A.B', true]])
+    assert.equal(enlaceComprobante(fila, 'X'), '')
+    assert.ok(enlaceComprobante({ ...fila, whatsapp: '549387' }, 'Import Salta').startsWith('https://wa.me/549387?text=Hola'))
+  })
+}
 
 console.log(process.exitCode ? '\nHay pruebas que fallan.' : `\nLas ${pasaron} pruebas pasaron.`)

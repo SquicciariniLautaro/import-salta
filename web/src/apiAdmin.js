@@ -124,6 +124,13 @@ export function alVencerSesion(funcion) {
 
 // --- Lecturas --------------------------------------------------------------
 
+// El vencimiento del mantenimiento y los datos para pagarlo (null = no hay nada cargado).
+export const leerServicio = () => llamar('estado_servicio')
+
+// Registra el mes pagado (solo el usuario de Lambda). "vence" es el vencimiento
+// que se esta cobrando; devuelve lo mismo que leerServicio, ya actualizado.
+export const confirmarPagoServicio = (vence) => llamar('confirmar_pago_servicio', { p_vence: vence })
+
 // Todo lo no vendido: stock, cuentas, pagos sin cerrar, escalas, ajustes,
 // proveedores y lotes agotados.
 export const leerPanel = () => llamar('panel_datos')

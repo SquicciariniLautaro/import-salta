@@ -66,3 +66,9 @@ update public.configuracion
 update public.configuracion
    set descuento_efectivo_celulares = 10, descuento_efectivo_accesorios = 20
  where id = 1;
+
+-- El aviso del mantenimiento, con datos inventados. Para ver el panel
+-- suspendido en el modo prueba: cambiar "+ 1" por "- 1" y recargar.
+insert into public.servicio (id, vence, monto, cbu, alias, titular, banco, whatsapp) values
+  (1, public.hoy_argentina() + 1, 50000, '0000000000000000000000', 'ALIAS.DE.PRUEBA', 'Persona de Prueba', 'Banco de Prueba', '5490000000000')
+on conflict (id) do nothing;

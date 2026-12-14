@@ -1817,6 +1817,97 @@ await probar('la foto elegida al ingresar encuentra su lote aunque los datos se 
 })
 
 // ===========================================================================
+console.log('\nmantenimiento del sistema')
+const vencerEn = (dias) => base.query('update public.servicio set vence = public.hoy_argentina() + $1::int where id = 1', [dias])
+const SUSPENDIDO = /suspendido por falta de pago/
+await probar('todas las tablas tienen la traba', async () => {
+  const sinTraba = await sql(`
+    select tablename from pg_tables tabla
+     where schemaname = 'public' and tablename <> 'servicio'
+       and not (exists (select 1 from pg_trigger where tgname = 'servicio_al_dia' and tgrelid = format('public.%I', tabla.tablename)::regclass)
+            and exists (select 1 from pg_policies p where p.policyname = 'servicio_al_dia' and p.tablename = tabla.tablename))`)
+  assert.deepEqual(sinTraba, [])
+})
+await probar('nadie cambia el vencimiento ni se registra el pago desde el panel', async () => {
+  await rechaza(como('authenticated', ADMIN, `select * from public.servicio`), /permission denied/)
+  await rechaza(como('authenticated', ADMIN, `update public.servicio set vence = '2099-01-01'`), /permission denied/)
+  await rechaza(admin('registrar_pago_servicio'), /lo registra Lambda/)
+  await rechaza(rpc('registrar_pago_servicio'), /permission denied/)
+  await rechaza(como('anon', null, `select * from public.servicio`), /permission denied/)
+  await rechaza(rpc('estado_servicio'), /permission denied/)
+  await rechaza(rpc('estado_servicio', {}, { usuario: AJENO }), /No tenés permiso/)
+})
+await probar('el dia del vencimiento el panel anda normal', async () => {
+  await vencerEn(0)
+  assert.equal((await admin('estado_servicio')).suspendido, false)
+  await admin('guardar_configuracion', { p_cotizacion_dolar: 1450, p_cotizacion_costo: null })
+  assert.ok((await admin('panel_datos')).celulares.length > 0)
+})
+await probar('al dia siguiente no se puede ver ni cambiar nada, y el catalogo sigue', async () => {
+  const [libre] = await idsDe('celulares', 'IPHONE 13')
+  const antes = await rpc('catalogo_publico')
+  await vencerEn(-1)
+  assert.equal((await admin('estado_servicio')).suspendido, true)
+  await rechaza(admin('guardar_configuracion', { p_cotizacion_dolar: 1, p_cotizacion_costo: null }), SUSPENDIDO)
+  await rechaza(admin('guardar_movimiento', { p_id: null, p_datos: { tipo: 'ingreso', categoria: 'X', monto_ars: 1 } }), SUSPENDIDO)
+  await rechaza(admin('guardar_cliente', { p_id: null, p_datos: { nombre: 'X' } }), SUSPENDIDO)
+  await assert.rejects(admin('vender', { p_celulares: [{ id: libre, precio_usd: 400 }], p_accesorios: [] }))
+  assert.equal((await unidad('celulares', libre)).estado, 'disponible')
+  for (const tabla of TABLAS) {
+    assert.deepEqual(await como('authenticated', ADMIN, `select * from public.${tabla}`), [], tabla)
+    await rechaza(como('authenticated', ADMIN, `delete from public.${tabla}`), /suspendido por falta de pago|permission denied/)
+  }
+  assert.deepEqual(await rpc('catalogo_publico'), antes)
+})
+await probar('al registrar el pago vuelve todo y el vencimiento pasa al mes siguiente', async () => {
+  await base.exec('select public.registrar_pago_servicio()')
+  const [{ bien }] = await sql(`select vence = (public.hoy_argentina() - 1 + interval '1 month')::date as bien from public.servicio`)
+  assert.equal(bien, true)
+  assert.equal((await admin('estado_servicio')).suspendido, false)
+  assert.ok((await admin('panel_datos')).celulares.length > 0)
+  await admin('guardar_configuracion', { p_cotizacion_dolar: 1450, p_cotizacion_costo: null })
+})
+await probar('solo el usuario de Lambda registra el pago desde el panel', async () => {
+  // El cliente: administrador del panel, pero no es Lambda.
+  const CLIENTE = '44444444-4444-4444-4444-444444444444'
+  await base.exec(`
+    insert into auth.users (id, email, email_confirmed_at) values ('${CLIENTE}', 'cliente@example.com', now());
+    insert into public.administradores (correo) values ('cliente@example.com');`)
+  const cliente = (nombre, argumentos) => rpc(nombre, argumentos, { usuario: CLIENTE })
+  const vence = async () => (await sql('select vence::text from public.servicio'))[0].vence
+  await vencerEn(-1)
+  const vencido = await vence()
+
+  const visto = await cliente('estado_servicio')
+  assert.equal(visto.suspendido, true)
+  assert.equal(visto.puede_cobrar, false)
+  for (const usuario of [CLIENTE, AJENO, SIN_CONFIRMAR]) {
+    await rechaza(rpc('confirmar_pago_servicio', { p_vence: vencido }, { usuario }), /lo registra Lambda/)
+  }
+  await rechaza(rpc('confirmar_pago_servicio', { p_vence: vencido }), /permission denied/)
+  assert.equal(await vence(), vencido)
+
+  assert.equal((await admin('estado_servicio')).puede_cobrar, true)
+  const cobrado = await admin('confirmar_pago_servicio', { p_vence: vencido })
+  assert.equal(cobrado.suspendido, false)
+  assert.equal(cobrado.vence, await vence())
+  assert.equal((await cliente('estado_servicio')).suspendido, false)
+  assert.ok((await cliente('panel_datos')).celulares.length > 0)
+  // Un segundo toque (o la otra pestana) no suma otro mes.
+  const pagado = await vence()
+  await rechaza(admin('confirmar_pago_servicio', { p_vence: vencido }), /ya estaba registrado/)
+  await rechaza(admin('confirmar_pago_servicio', { p_vence: null }), /ya estaba registrado/)
+  assert.equal(await vence(), pagado)
+
+  await base.exec(`delete from public.administradores where correo = 'cliente@example.com'; delete from auth.users where id = '${CLIENTE}';`)
+})
+await probar('sin vencimiento cargado no se avisa ni se suspende nada', async () => {
+  await base.exec('begin; delete from public.servicio;')
+  assert.equal((await sql('select public.servicio_suspendido() as si'))[0].si, false)
+  await base.exec('rollback')
+})
+
+// ===========================================================================
 console.log('\nlas migraciones se pueden aplicar dos veces sin romper nada')
 await probar('segunda pasada', async () => {
   for (const migracion of migraciones) await base.exec(migracion)
