@@ -34,7 +34,8 @@ Import Salta:
   tarjeta y las cuotas, y el ticket y el historial de ventas dicen con qué tarjeta se pagó.
 - **Mantenimiento del sistema**: el panel avisa antes del vencimiento y, si no se registra
   el pago, queda suspendido desde el día siguiente (ver *Cobro del mantenimiento* en
-  [DESPLIEGUE.md](DESPLIEGUE.md)). El catálogo sigue andando.
+  [DESPLIEGUE.md](DESPLIEGUE.md)). Mientras está suspendido el catálogo tampoco funciona:
+  no se ven las fotos y los botones no llevan a ningún lado. Al registrar el pago vuelve todo.
 - **Acta de entrega y garantía**: cada celular vendido lleva un acta con la revisión punto
   por punto (pantalla, Face ID, cámaras, batería...), los días de garantía (30 o lo que
   elija el dueño) y las firmas del cliente y del vendedor en la pantalla. Sin la revisión

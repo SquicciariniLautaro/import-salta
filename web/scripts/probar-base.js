@@ -142,6 +142,8 @@ await probar('catalogo_publico solo trae campos publicos y unidades disponibles'
     'imagen',
     // El descuento pagando en efectivo: { efectivo: { celulares, accesorios } }.
     'efectivo',
+    // Si el mantenimiento esta vencido (el catalogo se muestra sin funcionar).
+    'suspendido',
   ])
   assert.deepEqual([...campos].filter((campo) => !permitidos.has(campo)), [])
   const texto = JSON.stringify(catalogo)
@@ -1466,6 +1468,9 @@ await probar('la migracion pasa los planes que ya estaban a "Visa / Mastercard" 
   await sql(`update public.configuracion set tarjetas = $1 where id = 1`, [JSON.stringify(tarjetas)])
   await base.exec(migracion)
   assert.deepEqual((await sql(`select tarjetas from public.configuracion where id = 1`))[0].tarjetas, tarjetas)
+  // Correrla deja sus funciones de entonces (como catalogo_publico): se vuelven
+  // a poner las de las migraciones que siguen, para que las pruebas de abajo usen las de hoy.
+  for (const siguiente of migraciones.slice(archivos.indexOf('20261116000000_tarjetas.sql') + 1)) await base.exec(siguiente)
 })
 
 await probar('un acta necesita las dos firmas y la revision completa', async () => {
@@ -1843,9 +1848,14 @@ await probar('el dia del vencimiento el panel anda normal', async () => {
   await admin('guardar_configuracion', { p_cotizacion_dolar: 1450, p_cotizacion_costo: null })
   assert.ok((await admin('panel_datos')).celulares.length > 0)
 })
-await probar('al dia siguiente no se puede ver ni cambiar nada, y el catalogo sigue', async () => {
+await probar('al dia siguiente no se puede ver ni cambiar nada, y el catalogo no funciona', async () => {
   const [libre] = await idsDe('celulares', 'IPHONE 13')
+  const [{ clave: conFoto }] = await sql(`select clave from public.celulares where estado = 'disponible' and precio_usd > 0 order by id limit 1`)
+  await admin('guardar_imagen', { p_tabla: 'celulares', p_clave: conFoto, p_url: FOTO })
   const antes = await rpc('catalogo_publico')
+  assert.equal(antes.suspendido, false)
+  assert.equal(armarCatalogo(antes).suspendido, false)
+  assert.ok(antes.celulares.some((lote) => lote.imagen === FOTO))
   await vencerEn(-1)
   assert.equal((await admin('estado_servicio')).suspendido, true)
   await rechaza(admin('guardar_configuracion', { p_cotizacion_dolar: 1, p_cotizacion_costo: null }), SUSPENDIDO)
@@ -1857,7 +1867,18 @@ await probar('al dia siguiente no se puede ver ni cambiar nada, y el catalogo si
     assert.deepEqual(await como('authenticated', ADMIN, `select * from public.${tabla}`), [], tabla)
     await rechaza(como('authenticated', ADMIN, `delete from public.${tabla}`), /suspendido por falta de pago|permission denied/)
   }
-  assert.deepEqual(await rpc('catalogo_publico'), antes)
+  // El catalogo: lo mismo que antes, pero sin ninguna foto y avisando que esta suspendido.
+  const trabado = await rpc('catalogo_publico')
+  assert.equal(trabado.suspendido, true)
+  assert.equal(armarCatalogo(trabado).suspendido, true)
+  assert.ok(!JSON.stringify(trabado).includes('cloudinary'))
+  const sinFotos = (catalogo) => ({
+    ...catalogo,
+    suspendido: null,
+    celulares: catalogo.celulares.map((lote) => ({ ...lote, imagen: null })),
+    accesorios: catalogo.accesorios.map((lote) => ({ ...lote, imagen: null })),
+  })
+  assert.deepEqual(sinFotos(trabado), sinFotos(antes))
 })
 await probar('al registrar el pago vuelve todo y el vencimiento pasa al mes siguiente', async () => {
   await base.exec('select public.registrar_pago_servicio()')
@@ -1866,6 +1887,10 @@ await probar('al registrar el pago vuelve todo y el vencimiento pasa al mes sigu
   assert.equal((await admin('estado_servicio')).suspendido, false)
   assert.ok((await admin('panel_datos')).celulares.length > 0)
   await admin('guardar_configuracion', { p_cotizacion_dolar: 1450, p_cotizacion_costo: null })
+  // El catalogo vuelve con sus fotos.
+  const catalogo = await rpc('catalogo_publico')
+  assert.equal(catalogo.suspendido, false)
+  assert.ok(catalogo.celulares.some((lote) => lote.imagen === FOTO))
 })
 await probar('solo el usuario de Lambda registra el pago desde el panel', async () => {
   // El cliente: administrador del panel, pero no es Lambda.

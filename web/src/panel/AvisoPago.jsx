@@ -70,7 +70,7 @@ export function RegistrarPago({ servicio, alComprobar }) {
   const estado = {
     al_dia: `Al día. El próximo pago vence el ${vence}.`,
     aviso: `Falta registrar el pago que vence el ${vence}. El cliente está viendo el aviso.`,
-    suspendido: `Falta registrar el pago que venció el ${vence}. El cliente tiene el panel suspendido.`,
+    suspendido: `Falta registrar el pago que venció el ${vence}. El cliente tiene el panel suspendido y el catálogo sin funcionar.`,
   }[etapa]
 
   async function registrar() {
@@ -98,8 +98,8 @@ export function RegistrarPago({ servicio, alComprobar }) {
             Se suma un mes: el próximo vencimiento pasa al <strong>{diaMes(siguiente)}</strong>.
             {etapa === 'suspendido' &&
               (siguiente < servicio.hoy
-                ? ' Como debe más de un mes, el panel va a seguir suspendido hasta que registres el que sigue.'
-                : ' El panel del cliente se vuelve a habilitar.')}
+                ? ' Como debe más de un mes, el panel y el catálogo van a seguir suspendidos hasta que registres el que sigue.'
+                : ' El panel y el catálogo del cliente se vuelven a habilitar.')}
           </p>
         </Confirmar>
       )}
@@ -116,7 +116,7 @@ export function AvisoPago({ servicio }) {
   const [cerrado, setCerrado] = useState(false)
   if (etapa !== 'aviso') return null
 
-  const consecuencia = `Si no se registra el pago, el ${suspende} el panel queda suspendido y no se va a poder usar.`
+  const consecuencia = `Si no se registra el pago, el ${suspende} el panel queda suspendido y el catálogo deja de funcionar.`
 
   return (
     <>
@@ -184,9 +184,9 @@ export function PanelSuspendido({ servicio, alComprobar, alSalir }) {
           <h1 className="mt-1 text-xl font-semibold text-red-700">Panel suspendido por falta de pago</h1>
           <p className="mt-2 text-sm text-neutral-700">
             El mantenimiento del sistema venció el {vence} y no se registró el pago. Hasta que se registre no se puede ver el stock, vender, cargar ni modificar
-            nada.
+            nada, y el catálogo no funciona: no se ven las fotos y los botones no llevan a ningún lado.
           </p>
-          <p className="mt-2 text-sm text-neutral-700">Tus datos están guardados: cuando se registre el pago, el panel vuelve a funcionar como antes.</p>
+          <p className="mt-2 text-sm text-neutral-700">Tus datos están guardados: cuando se registre el pago, el panel y el catálogo vuelven a funcionar como antes.</p>
           <DatosDePago servicio={servicio} monto={monto} />
           <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
             <button type="button" className="boton boton-oscuro" disabled={ocupado} onClick={comprobar}>

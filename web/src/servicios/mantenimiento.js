@@ -4,7 +4,8 @@
 // Etapas, con el vencimiento el 15:
 //   * al_dia: falta mas que "dias_aviso" (o no hay vencimiento cargado);
 //   * aviso: los ultimos dias, hasta el mismo 15 inclusive;
-//   * suspendido: desde el 16, hasta que Lambda registra el pago.
+//   * suspendido: desde el 16, hasta que Lambda registra el pago. El catalogo
+//     publico tampoco funciona (ver la migracion del catalogo suspendido).
 // Si esta suspendido lo decide la base (ver la migracion de mantenimiento):
 // aca solo se arma lo que se muestra.
 

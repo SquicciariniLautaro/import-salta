@@ -11,6 +11,11 @@
 // Si algun producto tiene foto, cada renglon lleva una miniatura que, al
 // tocarla, muestra la foto grande.
 //
+// Con el mantenimiento del sistema vencido y sin pago registrado, el catalogo
+// no funciona: la base no manda las fotos y nada responde al tocarlo (ni
+// pestanas, ni buscador, ni botones), menos el candado para entrar al panel.
+// Cuando se registra el pago vuelve solo (ver la migracion del catalogo suspendido).
+//
 // Pensado primero para 360 px de ancho: las tablas son de ancho fijo
 // (table-fixed) con columnas chicas de medida conocida, para que nunca haya
 // que deslizar hacia los costados.
@@ -819,6 +824,8 @@ export default function Catalogo() {
   const [busqueda, setBusqueda] = useState('')
   // La primera vez que se entra, el encabezado espera a que se vaya la portada.
   const [conRetraso] = useState(() => !portadaVista)
+  // "inert": se ve, pero no se puede tocar, enfocar ni escribir en nada.
+  const trabado = carga.datos?.suspendido === true
 
   useEffect(() => {
     // Si el componente se desmonta antes de que llegue la respuesta, se ignora.
@@ -849,7 +856,7 @@ export default function Catalogo() {
       <Encabezado conRetraso={conRetraso} />
 
       {/* Pestanas y buscador quedan pegados arriba al deslizar. */}
-      <div className="sticky top-0 z-10 border-b border-borde bg-negro/90 backdrop-blur-md">
+      <div inert={trabado} className="sticky top-0 z-10 border-b border-borde bg-negro/90 backdrop-blur-md">
         <div className="mx-auto max-w-2xl px-3 py-2">
           <div className="grid grid-cols-2 gap-1 rounded-lg border border-borde bg-superficie p-1" role="tablist">
             {PESTANAS.map((opcion) => (
@@ -879,7 +886,7 @@ export default function Catalogo() {
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-2xl flex-1">
+      <main inert={trabado} className="mx-auto w-full max-w-2xl flex-1">
         {carga.datos && <AvisoEfectivo descuento={descuentoPara(pestana, carga.datos.efectivo)} />}
         {carga.datos && <AvisoCuotas cuotas={carga.datos.cuotas} />}
         {carga.fase === 'listo' && carga.datos[pestana].length > 0 && <BotonCompartirLista catalogo={carga.datos} pestana={pestana} />}
@@ -919,7 +926,10 @@ export default function Catalogo() {
         )}
       </main>
 
-      <Contacto />
+      <div inert={trabado}>
+        <Contacto />
+      </div>
+      {/* El candado anda siempre: por ahi se entra a pagar y a registrar el pago. */}
       <Pie conCandado />
     </div>
   )

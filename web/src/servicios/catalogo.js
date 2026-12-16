@@ -91,5 +91,10 @@ export function armarCatalogo(crudo) {
   // Lo que lleva la lista para compartir por WhatsApp (ver servicios/lista.js).
   const lista = opcionesDeLista(crudo.lista)
 
-  return { cotizacion, cuotas, efectivo, lista, celulares, accesorios: ordenarLotes([...accesorios, ...combos]) }
+  // Mantenimiento vencido sin pago registrado: el catalogo se muestra sin
+  // fotos (no las manda la base) y sin botones que anden. Sin la migracion
+  // del catalogo suspendido la base no lo trae: queda en false.
+  const suspendido = crudo.suspendido === true
+
+  return { suspendido, cotizacion, cuotas, efectivo, lista, celulares, accesorios: ordenarLotes([...accesorios, ...combos]) }
 }

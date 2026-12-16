@@ -53,6 +53,7 @@ traen lo que pidió Import Salta.
 | 15 | `20261117000000_lista_compartir.sql` | **Import Salta**: el texto de arriba, el de abajo y los datos de la lista que se comparte por WhatsApp desde el catálogo (se eligen en Ajustes). |
 | 16 | `20261214000000_mantenimiento.sql` | Cobro del mantenimiento: aviso en el panel antes del vencimiento y panel suspendido desde el día siguiente si no se registró el pago (ver *Cobro del mantenimiento*). |
 | 17 | `20261214120000_registrar_pago.sql` | Botón *Registrar el pago* en el panel, que solo ve el usuario de Lambda. |
+| 18 | `20261216000000_catalogo_suspendido.sql` | Con el mantenimiento vencido, el catálogo público tampoco funciona: sin fotos y sin botones que anden, hasta que se registra el pago. |
 
 Para cada una:
 
@@ -74,11 +75,13 @@ porque el repositorio es público) y correrlo en el `SQL Editor`.
 - **Desde 5 días antes y hasta el 15 inclusive**: aviso en el panel con los datos para
   transferir. El panel anda normal.
 - **Desde el 16, sin pago registrado**: el panel queda suspendido para todos los usuarios.
-  No se ve ni se cambia nada. Los datos no se borran y el catálogo público sigue andando.
+  No se ve ni se cambia nada. Los datos no se borran. El catálogo público tampoco funciona:
+  se ven los productos y los precios, pero sin fotos, y nada responde al tocarlo (botones de
+  WhatsApp, cuotas, pestañas, buscador). Solo anda el candado para entrar al panel.
 
 **Cuando paga**: entrar al panel con el usuario de Lambda y tocar *Registrar el pago*
 (arriba de todo, también con el panel suspendido). El vencimiento pasa al 15 del mes
-siguiente y el panel se habilita. Los demás usuarios no ven el botón y la base los rechaza.
+siguiente y el panel y el catálogo se habilitan. Los demás usuarios no ven el botón y la base los rechaza.
 
 Lo demás se maneja desde el `SQL Editor`:
 
